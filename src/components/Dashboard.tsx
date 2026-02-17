@@ -53,7 +53,7 @@ const Dashboard: React.FC<DashboardProps> = ({
     error: trackersError,
   } = useAppSelector((state) => state.trackers);
 
-  console.log({ portfolioSummary });
+  console.log({ trackers });
 
   // Fetch trackers on component mount
   useEffect(() => {
@@ -318,7 +318,7 @@ const Dashboard: React.FC<DashboardProps> = ({
                       // Prevent division by zero for deployment percentage
                       const deploymentPct =
                         tracker.totalCapitalPlanned > 0
-                          ? (tracker.totalCapitalInvestedSoFar /
+                          ? (tracker.dsipTotalCaptialInvestedSoFar /
                               tracker.totalCapitalPlanned) *
                             100
                           : 0;
@@ -424,7 +424,7 @@ const Dashboard: React.FC<DashboardProps> = ({
                                 />
                                 <div className="absolute inset-0 flex items-center justify-center text-[9px] font-bold text-foreground/40 mix-blend-difference">
                                   $
-                                  {tracker.totalCapitalInvestedSoFar.toLocaleString()}{" "}
+                                  {tracker.dsipTotalCaptialInvestedSoFar.toLocaleString()}{" "}
                                   / $
                                   {tracker.totalCapitalPlanned.toLocaleString()}
                                 </div>
