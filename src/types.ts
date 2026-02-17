@@ -1,8 +1,7 @@
-
 export enum LoadFactor {
-  AGGRESSIVE = 'Aggressive',
-  MODERATE = 'Moderate',
-  GRADUAL = 'Gradual'
+  AGGRESSIVE = "Aggressive",
+  MODERATE = "Moderate",
+  GRADUAL = "Gradual",
 }
 
 export interface Stock {
@@ -27,13 +26,14 @@ export interface Stock {
   currentCycle?: number;
   totalCycles?: number;
   daysInvested?: number;
+  netProfitPercentage?: number;
 }
 
 export interface Transaction {
   date: string;
   amount: number;
   price: number;
-  type: 'SIP' | 'TOPUP';
+  type: "SIP" | "TOPUP";
 }
 
 export interface UserProfile {
@@ -42,4 +42,9 @@ export interface UserProfile {
   onboardingComplete: boolean;
 }
 
-export type AppView = 'LANDING' | 'ONBOARDING' | 'DASHBOARD' | 'ADD_STOCK' | 'STOCK_DETAILS';
+export type AppView =
+  | "LANDING"
+  | "ONBOARDING"
+  | "DASHBOARD"
+  | "ADD_STOCK"
+  | "STOCK_DETAILS";

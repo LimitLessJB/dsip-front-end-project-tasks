@@ -1,5 +1,5 @@
-import { createSlice, PayloadAction } from '@reduxjs/toolkit';
-import { AppView } from '../../types';
+import { createSlice, PayloadAction } from "@reduxjs/toolkit";
+import { AppView } from "../../types";
 
 interface UIState {
   view: AppView;
@@ -8,13 +8,13 @@ interface UIState {
 }
 
 const initialState: UIState = {
-  view: 'LANDING',
+  view: "LANDING",
   showCelebration: false,
   sidebarCollapsed: false,
 };
 
 const uiSlice = createSlice({
-  name: 'ui',
+  name: "ui",
   initialState,
   reducers: {
     // Set current view
@@ -24,22 +24,22 @@ const uiSlice = createSlice({
 
     // Navigate to dashboard
     navigateToDashboard: (state) => {
-      state.view = 'DASHBOARD';
+      state.view = "DASHBOARD";
     },
 
     // Navigate to add stock
     navigateToAddStock: (state) => {
-      state.view = 'ADD_STOCK';
+      state.view = "ADD_STOCK";
     },
 
     // Navigate to stock details
     navigateToStockDetails: (state) => {
-      state.view = 'STOCK_DETAILS';
+      state.view = "STOCK_DETAILS";
     },
 
     // Navigate to landing
     navigateToLanding: (state) => {
-      state.view = 'LANDING';
+      state.view = "LANDING";
     },
 
     // Show celebration modal

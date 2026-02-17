@@ -1,10 +1,10 @@
-import React, { useState } from 'react';
-import { Icons } from '../constants';
-import { Stock, AppView } from '../types';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { ScrollArea } from '@/components/ui/scroll-area';
-import { cn } from '@/lib/utils';
+import React, { useState } from "react";
+import { Icons } from "../constants";
+import { Stock, AppView } from "../types";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { cn } from "@/lib/utils";
 
 interface LeftSidebarProps {
   stocks: Stock[];
@@ -19,13 +19,13 @@ const LeftSidebar: React.FC<LeftSidebarProps> = ({
   activeView,
   selectedStockId,
   onSelectStock,
-  onCreateNew
+  onCreateNew,
 }) => {
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState("");
 
   // Filter stocks based on search query
-  const filteredStocks = stocks.filter(stock =>
-    stock.symbol.toLowerCase().includes(searchQuery.toLowerCase())
+  const filteredStocks = stocks.filter((stock) =>
+    stock.symbol.toLowerCase().includes(searchQuery.toLowerCase()),
   );
 
   return (
@@ -33,7 +33,7 @@ const LeftSidebar: React.FC<LeftSidebarProps> = ({
       {/* Header / Create CTA */}
       <div className="p-3 border-b">
         <Button
-          variant={activeView === 'ADD_STOCK' ? "default" : "outline"}
+          variant={activeView === "ADD_STOCK" ? "default" : "outline"}
           className="w-full justify-start h-auto py-3 px-4 gap-3"
           onClick={onCreateNew}
         >
@@ -42,7 +42,9 @@ const LeftSidebar: React.FC<LeftSidebarProps> = ({
           </div>
           <div className="text-left flex-1">
             <p className="text-sm font-semibold">Activate Stock Engine</p>
-            <p className="text-[10px] opacity-70 font-normal">Create DSIP instance</p>
+            <p className="text-[10px] opacity-70 font-normal">
+              Create DSIP instance
+            </p>
           </div>
         </Button>
       </div>
@@ -50,7 +52,9 @@ const LeftSidebar: React.FC<LeftSidebarProps> = ({
       {/* Active Instances List */}
       <ScrollArea className="flex-1">
         <div className="p-4 space-y-3">
-          <p className="px-2 text-[10px] font-bold text-muted-foreground uppercase tracking-widest mb-2">Active Stock Engines</p>
+          <p className="px-2 text-[10px] font-bold text-muted-foreground uppercase tracking-widest mb-2">
+            Active Stock Engines
+          </p>
 
           {/* Search Input */}
           <div className="px-2">
@@ -65,20 +69,22 @@ const LeftSidebar: React.FC<LeftSidebarProps> = ({
 
           {/* Strategies List with Border */}
           <div className="border border-border rounded-md p-2 space-y-1">
-
             {filteredStocks.length === 0 ? (
               <div className="text-center p-8 border border-dashed rounded-md">
                 <p className="text-sm text-muted-foreground font-medium">
-                  {searchQuery ? 'No stock engines found' : 'No active stock engines'}
+                  {searchQuery
+                    ? "No stock engines found"
+                    : "No active stock engines"}
                 </p>
               </div>
             ) : (
-              filteredStocks.map(stock => {
-                const isActive = activeView === 'STOCK_DETAILS' && selectedStockId === stock.id;
-                const profitLossPct = stock.currentAverage > 0
-                  ? ((stock.currentPrice - stock.currentAverage) / stock.currentAverage) * 100
-                  : 0;
-                const isProfit = profitLossPct >= 0;
+              filteredStocks.map((stock) => {
+                const isActive =
+                  activeView === "STOCK_DETAILS" &&
+                  selectedStockId === stock.id;
+                const isProfit = stock.netProfitPercentage
+                  ? stock.netProfitPercentage >= 0
+                  : false;
 
                 return (
                   <button
@@ -88,7 +94,7 @@ const LeftSidebar: React.FC<LeftSidebarProps> = ({
                       "w-full p-3 rounded-md text-left border transition-all hover:bg-accent hover:text-accent-foreground group",
                       isActive
                         ? "bg-accent text-accent-foreground border-border" // Shadcn active state style
-                        : "bg-transparent border-transparent"
+                        : "bg-transparent border-transparent",
                     )}
                   >
                     <div className="flex justify-between items-start mb-1">
@@ -96,20 +102,32 @@ const LeftSidebar: React.FC<LeftSidebarProps> = ({
                         {stock.symbol}
                       </span>
                       {stock.isPaused && (
-                        <span className="w-1.5 h-1.5 rounded-full bg-amber-400" title="Paused" />
+                        <span
+                          className="w-1.5 h-1.5 rounded-full bg-amber-400"
+                          title="Paused"
+                        />
                       )}
                     </div>
 
                     <div className="flex justify-between items-end">
                       <div>
-                        <span className="text-[10px] text-muted-foreground font-medium uppercase tracking-wider block">Invested</span>
-                        <span className="text-xs font-mono font-medium">${stock.deployedAmount.toLocaleString()}</span>
+                        <span className="text-[10px] text-muted-foreground font-medium uppercase tracking-wider block">
+                          Invested
+                        </span>
+                        <span className="text-xs font-mono font-medium">
+                          ${stock.deployedAmount.toLocaleString()}
+                        </span>
                       </div>
-                      <span className={cn(
-                        "text-[10px] font-bold px-1.5 py-0.5 rounded-sm",
-                        isProfit ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" : "bg-red-500/10 text-red-600 dark:text-red-400"
-                      )}>
-                        {isProfit ? '+' : ''}{profitLossPct.toFixed(1)}%
+                      <span
+                        className={cn(
+                          "text-[10px] font-bold px-1.5 py-0.5 rounded-sm",
+                          isProfit
+                            ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                            : "bg-red-500/10 text-red-600 dark:text-red-400",
+                        )}
+                      >
+                        {isProfit ? "+" : ""}
+                        {stock.netProfitPercentage?.toFixed(1)}%
                       </span>
                     </div>
                   </button>

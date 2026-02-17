@@ -1,4 +1,4 @@
-import { API_BASE_URL } from '../lib/api';
+import { API_BASE_URL } from "../lib/api";
 
 /**
  * Opens a popup window for Google OAuth authentication
@@ -11,12 +11,12 @@ export const openLoginPopup = (): void => {
 
   const popup = window.open(
     `${API_BASE_URL}/oauth2/authorization/google`,
-    'Google Sign In',
-    `width=${width},height=${height},left=${left},top=${top},popup=yes`
+    "Google Sign In",
+    `width=${width},height=${height},left=${left},top=${top},popup=yes`,
   );
 
   if (!popup) {
-    console.error('Popup was blocked. Please allow popups for this site.');
+    console.error("Popup was blocked. Please allow popups for this site.");
     return;
   }
 
