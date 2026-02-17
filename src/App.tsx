@@ -258,6 +258,7 @@ const MainApp: React.FC = () => {
             symbol: 'Loading...',
             name: 'Loading...',
             convictionYears: 5,
+            partitionMonths: 0,
             partitionDays: 30,
             loadFactor: 'Aggressive' as any,
             totalBudget: 0,
