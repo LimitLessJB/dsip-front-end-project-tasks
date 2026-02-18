@@ -1,14 +1,18 @@
 import React, { useEffect, useMemo } from "react";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import {
+  BrowserRouter,
+  Routes,
+  Route,
+  useNavigate,
+  useLocation,
+  useParams,
+  Navigate,
+  Outlet,
+} from "react-router-dom";
 import { Provider } from "react-redux";
 import { store } from "./store";
 import { useAppDispatch, useAppSelector } from "./store/hooks";
-import {
-  checkAuth,
-  setAuthSuccess,
-  setAuthError,
-  clearAuth,
-} from "./store/slices/authSlice";
+import { checkAuth, clearAuth } from "./store/slices/authSlice";
 import {
   updateStock,
   setSelectedStock,
@@ -17,20 +21,17 @@ import {
   setStocks,
 } from "./store/slices/stocksSlice";
 import {
-  setView,
   showCelebrationModal,
   hideCelebrationModal,
-  navigateToDashboard,
-  navigateToAddStock,
-  navigateToStockDetails,
 } from "./store/slices/uiSlice";
 import {
   fetchTrackerDetails,
-  createTracker,
   fetchAllTrackers,
 } from "./store/slices/trackersSlice";
 import { setOnUnauthorized } from "./lib/api";
+import { createTracker } from "./lib/api.fetcher";
 import { Stock, LoadFactor } from "./types";
+import type { AppView } from "./types";
 
 import { Icons } from "./constants";
 
@@ -54,93 +55,21 @@ import {
 import { Button } from "@/components/ui/button";
 import { Toaster } from "@/components/ui/toaster";
 import NotFound from "./components/NotFound";
+import LeftSidebar from "./components/LeftSidebar";
+import { RightSideBar } from "./components/RightSideBar";
 
-// Main app content - single page with state-based navigation
-const MainApp: React.FC = () => {
-  const dispatch = useAppDispatch();
+function deriveActiveView(pathname: string): AppView {
+  if (pathname === "/" || pathname === "") return "DASHBOARD";
+  if (pathname.startsWith("/add")) return "ADD_STOCK";
+  if (pathname.startsWith("/stock/")) return "STOCK_DETAILS";
+  return "DASHBOARD";
+}
+
+// Auth guard: when not authenticated, only "/" shows landing; else redirect to "/"
+function AuthGuard() {
   const { isAuthenticated, isLoading } = useAppSelector((state) => state.auth);
-  const { stocks, selectedStockId, tempStrategyConfig, showDsipOnly } =
-    useAppSelector((state) => state.stocks);
-  const { view, showCelebration } = useAppSelector((state) => state.ui);
-  const { trackers } = useAppSelector((state) => state.trackers);
+  const location = useLocation();
 
-  // Set up API unauthorized handler
-  useEffect(() => {
-    setOnUnauthorized(() => {
-      dispatch(clearAuth());
-    });
-  }, [dispatch]);
-
-  // Check auth on mount
-  useEffect(() => {
-    dispatch(checkAuth());
-  }, [dispatch]);
-
-  // Fetch trackers on mount when authenticated
-  useEffect(() => {
-    if (isAuthenticated) {
-      dispatch(fetchAllTrackers());
-    }
-  }, [isAuthenticated, dispatch]);
-
-  // Map trackers from API to Stock format for UI components
-  useMemo(() => {
-    const mappedStocks: Stock[] = trackers.map((tracker) => ({
-      id: tracker.trackerId.toString(),
-      symbol: tracker.stockSymbol,
-      name: tracker.stockName,
-      convictionYears: 5, // Default, will be loaded from tracker details
-      partitionMonths: 1, // Default
-      loadFactor: "Aggressive" as any, // Default
-      totalBudget: tracker.totalCapitalPlanned,
-      deployedAmount: tracker.totalCapitalInvestedSoFar,
-      currentAverage:
-        tracker.sharesHeldSoFar > 0
-          ? tracker.totalCapitalInvestedSoFar / tracker.sharesHeldSoFar
-          : 0,
-      currentPrice: tracker.currentPrice,
-      isPaused: tracker.status === 3, // TrackerStatus.PAUSED
-      history: [],
-      quantityOwned: tracker.sharesHeldSoFar,
-      averagePriceOwned:
-        tracker.sharesHeldSoFar > 0
-          ? tracker.totalCapitalInvestedSoFar / tracker.sharesHeldSoFar
-          : 0,
-      convictionLevel: 75, // Default
-      priceMovementPct: 0, // Will be calculated
-      netProfitPercentage: tracker.netProfitPercentage,
-    }));
-    dispatch(setStocks(mappedStocks));
-  }, [trackers, dispatch]);
-
-  // Listen for messages from auth popup
-  useEffect(() => {
-    const handleMessage = (event: MessageEvent) => {
-      if (event.origin !== window.location.origin) return;
-
-      if (event.data?.type === "AUTH_SUCCESS") {
-        dispatch(setAuthSuccess());
-        dispatch(checkAuth());
-      } else if (event.data?.type === "AUTH_ERROR") {
-        dispatch(setAuthError("Authentication failed"));
-      }
-    };
-
-    window.addEventListener("message", handleMessage);
-    return () => window.removeEventListener("message", handleMessage);
-  }, [dispatch]);
-
-  // Auto-navigate to dashboard when authenticated
-  useEffect(() => {
-    if (isAuthenticated && view === "LANDING") {
-      dispatch(navigateToDashboard());
-    }
-    if (!isAuthenticated && view !== "LANDING") {
-      dispatch(setView("LANDING"));
-    }
-  }, [isAuthenticated, view, dispatch]);
-
-  // Show loading state while checking auth
   if (isLoading) {
     return (
       <div className="min-h-screen bg-gradient-to-b from-slate-900 to-slate-950 flex items-center justify-center">
@@ -149,14 +78,86 @@ const MainApp: React.FC = () => {
     );
   }
 
-  // Show landing page if not authenticated
-  if (!isAuthenticated || view === "LANDING") {
-    return <LandingPage />;
+  if (!isAuthenticated) {
+    if (location.pathname === "/" || location.pathname === "") {
+      return <LandingPage />;
+    }
+    return <Navigate to="/" replace />;
   }
 
+  return <Outlet />;
+}
+
+// Authenticated app: layout + routes for dashboard, add stock, stock details
+const AuthenticatedApp: React.FC = () => {
+  const dispatch = useAppDispatch();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { id: stockIdParam } = useParams<{ id: string }>();
+
+  const { stocks, tempStrategyConfig, showDsipOnly } = useAppSelector(
+    (state) => state.stocks,
+  );
+  const { showCelebration } = useAppSelector((state) => state.ui);
+  const { trackers, selectedTracker } = useAppSelector(
+    (state) => state.trackers,
+  );
+  const [showSyncPopup, setShowSyncPopup] = React.useState(false);
+
+  const pathname = location.pathname;
+  const activeView = deriveActiveView(pathname);
+  const selectedStockId =
+    activeView === "STOCK_DETAILS" ? (stockIdParam ?? null) : null;
+
+  // Fetch trackers when authenticated (parent already ensured auth)
+  useEffect(() => {
+    dispatch(fetchAllTrackers());
+  }, [dispatch]);
+
+  // When on stock details route, set selected stock and fetch tracker details
+  useEffect(() => {
+    if (stockIdParam) {
+      dispatch(setSelectedStock(stockIdParam));
+      const trackerId = parseInt(stockIdParam);
+      if (!isNaN(trackerId)) {
+        dispatch(fetchTrackerDetails(trackerId));
+      }
+    }
+  }, [stockIdParam, dispatch]);
+
+  // Map trackers from API to Stock format for UI components
+  useMemo(() => {
+    const mappedStocks: Stock[] = trackers.map((tracker) => ({
+      id: tracker.trackerId.toString(),
+      symbol: tracker.stockSymbol,
+      name: tracker.stockName,
+      convictionYears: 5,
+      // TODO: Check if this is the default
+      partitionDays: 1,
+      partitionMonths: 1,
+      loadFactor: "Aggressive" as any,
+      totalBudget: tracker.totalCapitalPlanned,
+      deployedAmount: tracker.totalCapitalInvestedSoFar,
+      currentAverage:
+        tracker.sharesHeldSoFar > 0
+          ? tracker.totalCapitalInvestedSoFar / tracker.sharesHeldSoFar
+          : 0,
+      currentPrice: tracker.currentPrice,
+      isPaused: tracker.status === 3,
+      history: [],
+      quantityOwned: tracker.sharesHeldSoFar,
+      averagePriceOwned:
+        tracker.sharesHeldSoFar > 0
+          ? tracker.totalCapitalInvestedSoFar / tracker.sharesHeldSoFar
+          : 0,
+      convictionLevel: 75,
+      priceMovementPct: 0,
+      netProfitPercentage: tracker.netProfitPercentage,
+    }));
+    dispatch(setStocks(mappedStocks));
+  }, [trackers, dispatch]);
+
   const handleAddStock = async (newStock: Stock) => {
-    // Map LoadFactor enum to uppercase string values for the API
-    // The backend expects: "GRADUAL", "MODERATE", "AGGRESSIVE"
     const deploymentStyleMap: Record<LoadFactor, string> = {
       [LoadFactor.GRADUAL]: "GRADUAL",
       [LoadFactor.MODERATE]: "MODERATE",
@@ -164,42 +165,26 @@ const MainApp: React.FC = () => {
     };
 
     try {
-      // Call the createTracker API
-      const requestPayload = {
+      await createTracker({
         stock_symbol: newStock.symbol,
         conviction_period_years: newStock.convictionYears,
         total_capital_planned: newStock.totalBudget,
         partition_months: newStock.partitionMonths,
         deployment_style: deploymentStyleMap[newStock.loadFactor],
         base_conviction_score: newStock.convictionLevel,
-        initial_invested_amount: newStock.averagePriceOwned, // This is already the total amount invested
-        initial_shares_held: newStock.quantityOwned,
+        initial_invested_amount: newStock.averagePriceOwned || undefined,
+        initial_shares_held: newStock.quantityOwned || undefined,
         is_fractional_shares_allowed: true,
-      };
+      });
 
-      console.log("[App] Creating tracker with payload:", requestPayload);
-
-      const result = await dispatch(createTracker(requestPayload)).unwrap();
-
-      console.log("[App] Tracker created successfully:", result);
-
-      // Show celebration modal if this is the first tracker
       if (stocks.length === 0) {
         dispatch(showCelebrationModal());
       }
 
-      // Refresh the trackers list to get the new tracker
       dispatch(fetchAllTrackers());
-
-      // Navigate to dashboard to see the new tracker
-      dispatch(navigateToDashboard());
+      navigate("/");
     } catch (error: any) {
       console.error("[App] Failed to create tracker:", error);
-      console.error("[App] Error details:", {
-        message: error.message,
-        stack: error.stack,
-        error: error,
-      });
       alert(`Failed to create tracker: ${error.message || "Unknown error"}`);
     }
   };
@@ -209,124 +194,139 @@ const MainApp: React.FC = () => {
   };
 
   const handleSelectStock = (id: string) => {
-    dispatch(setSelectedStock(id));
-
-    // Fetch tracker details from API if it's a numeric ID (from API)
     const trackerId = parseInt(id);
     if (!isNaN(trackerId)) {
-      console.log("[App] Fetching tracker details for ID:", trackerId);
       dispatch(fetchTrackerDetails(trackerId));
     }
-
-    dispatch(navigateToStockDetails());
+    navigate(`/stock/${id}`);
   };
 
   const handleCreateNew = () => {
     dispatch(setSelectedStock(null));
     dispatch(setTempStrategyConfig(undefined));
-    dispatch(navigateToAddStock());
+    navigate("/add");
   };
 
   const handleCopyStrategy = (config: Partial<Stock>) => {
     dispatch(setTempStrategyConfig(config));
-    dispatch(navigateToAddStock());
+    navigate("/add");
   };
+
+  const selectedStock = stocks.find((s) => s.id === selectedStockId);
+  const stockToUse =
+    selectedStock ||
+    (selectedStockId
+      ? {
+          id: selectedStockId,
+          symbol: "Loading...",
+          name: "Loading...",
+          convictionYears: 5,
+          partitionMonths: 0,
+          partitionDays: 30,
+          loadFactor: "Aggressive" as any,
+          totalBudget: 0,
+          deployedAmount: 0,
+          currentAverage: 0,
+          currentPrice: 0,
+          isPaused: false,
+          history: [],
+          quantityOwned: 0,
+          averagePriceOwned: 0,
+          convictionLevel: 75,
+          priceMovementPct: 0,
+        }
+      : null);
 
   return (
     <>
       <MainLayout
         stocks={stocks}
-        activeView={view}
+        activeView={activeView}
         selectedStockId={selectedStockId}
         onSelectStock={handleSelectStock}
         onCreateNew={handleCreateNew}
         onUpdateStock={handleUpdateStock}
         headerTitle={
-          view === "STOCK_DETAILS"
-            ? `${stocks.find((s) => s.id === selectedStockId)?.symbol || ""} Tracker`
+          activeView === "STOCK_DETAILS"
+            ? `${stocks.find((s) => s.id === selectedStockId)?.symbol ?? ""} Tracker`
             : undefined
         }
         headerSubtitle={
-          view === "STOCK_DETAILS"
+          activeView === "STOCK_DETAILS"
             ? "Daily Smart Investment Execution"
             : undefined
         }
         headerAction={
-          view === "STOCK_DETAILS" ? (
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => dispatch(navigateToDashboard())}
-            >
+          activeView === "STOCK_DETAILS" ? (
+            <Button variant="ghost" size="icon" onClick={() => navigate("/")}>
               <Icons.ArrowLeft size={18} />
             </Button>
           ) : undefined
         }
         showDsipOnly={showDsipOnly}
         setShowDsipOnly={(show: boolean) => dispatch(setShowDsipOnly(show))}
+        showSyncPopup={showSyncPopup}
+        setShowSyncPopup={setShowSyncPopup}
       >
-        {view === "DASHBOARD" && (
+        <div className="hidden md:flex h-full w-[300px] shrink-0">
+          <LeftSidebar
+            stocks={stocks}
+            activeView={activeView}
+            selectedStockId={selectedStockId}
+            onSelectStock={handleSelectStock}
+            onCreateNew={handleCreateNew}
+          />
+        </div>
+        {activeView === "DASHBOARD" && (
           <Dashboard
             stocks={stocks}
             onAddStock={() => {
               dispatch(setTempStrategyConfig(undefined));
-              dispatch(navigateToAddStock());
+              navigate("/add");
             }}
             onSelectStock={handleSelectStock}
           />
         )}
-        {view === "ADD_STOCK" && (
+        {activeView === "ADD_STOCK" && (
           <AddStock
-            onBack={() => dispatch(navigateToDashboard())}
+            onBack={() => navigate("/")}
             onAdd={handleAddStock}
             initialValues={tempStrategyConfig}
           />
         )}
-        {view === "STOCK_DETAILS" &&
-          (() => {
-            const selectedStock = stocks.find((s) => s.id === selectedStockId);
-
-            // If no stock found in hardcoded data, create a dummy stock for API data
-            const stockToUse = selectedStock || {
-              id: selectedStockId || "",
-              symbol: "Loading...",
-              name: "Loading...",
-              convictionYears: 5,
-              partitionMonths: 0,
-              partitionDays: 30,
-              loadFactor: "Aggressive" as any,
-              totalBudget: 0,
-              deployedAmount: 0,
-              currentAverage: 0,
-              currentPrice: 0,
-              isPaused: false,
-              history: [],
-              quantityOwned: 0,
-              averagePriceOwned: 0,
-              convictionLevel: 75,
-              priceMovementPct: 0,
-            };
-
-            return stockToUse ? (
-              <StockDetails
-                stock={stockToUse}
-                onBack={() => dispatch(navigateToDashboard())}
-                onUpdate={handleUpdateStock}
-                onCopyStrategy={handleCopyStrategy}
-                showDsipOnly={showDsipOnly}
-                setShowDsipOnly={(show: boolean) =>
-                  dispatch(setShowDsipOnly(show))
-                }
-              />
-            ) : (
-              <div className="flex-1 flex items-center justify-center text-slate-400">
-                Select a strategy to view details
-              </div>
-            );
-          })()}
+        {activeView === "STOCK_DETAILS" &&
+          (stockToUse ? (
+            <StockDetails
+              stock={stockToUse}
+              onBack={() => navigate("/")}
+              onUpdate={handleUpdateStock}
+              onCopyStrategy={handleCopyStrategy}
+              showDsipOnly={showDsipOnly}
+              setShowDsipOnly={(show: boolean) =>
+                dispatch(setShowDsipOnly(show))
+              }
+            />
+          ) : (
+            <div className="flex-1 flex items-center justify-center text-slate-400">
+              Select a strategy to view details
+            </div>
+          ))}
+        {activeView === "STOCK_DETAILS" && (
+          <div className="hidden xl:flex h-full min-h-0 w-[330px] shrink-0 flex-col border-l bg-background overflow-hidden">
+            <RightSideBar
+              setShowSyncPopup={setShowSyncPopup}
+              setShowDsipOnly={(show: boolean) =>
+                dispatch(setShowDsipOnly(show))
+              }
+              showDsipOnly={showDsipOnly}
+              selectedStockId={selectedStockId}
+              selectedTracker={selectedTracker}
+              stocks={stocks}
+            />
+          </div>
+        )}
       </MainLayout>
 
-      {/* First DSIP Celebration Modal */}
       <Dialog
         open={showCelebration}
         onOpenChange={(open) => !open && dispatch(hideCelebrationModal())}
@@ -364,23 +364,41 @@ const MainApp: React.FC = () => {
   );
 };
 
+// Runs auth check and message listener on app load (must be inside Provider + Router)
+function AuthInit() {
+  const dispatch = useAppDispatch();
+
+  useEffect(() => {
+    dispatch(checkAuth());
+  }, [dispatch]);
+
+  useEffect(() => {
+    setOnUnauthorized(() => {
+      dispatch(clearAuth());
+    });
+  }, [dispatch]);
+
+  return null;
+}
+
 const App: React.FC = () => {
   return (
     <Provider store={store}>
       <BrowserRouter>
         <ThemeProvider defaultTheme="light" storageKey="vite-ui-theme">
+          <AuthInit />
           <div className="min-h-screen bg-background text-foreground selection:bg-primary/20 font-sans">
             <Routes>
-              {/* OAuth callback route - required for popup redirect */}
               <Route path="/auth/callback" element={<AuthCallback />} />
-              {/* Unauthorized access route */}
               <Route
                 path="/auth/unauthorized"
                 element={<UnauthorizedAccess />}
               />
-              {/* Root route goes to main app */}
-              <Route path="/" element={<MainApp />} />
-              {/* All other routes go to not found page */}
+              <Route path="/" element={<AuthGuard />}>
+                <Route index element={<AuthenticatedApp />} />
+                <Route path="add" element={<AuthenticatedApp />} />
+                <Route path="stock/:id" element={<AuthenticatedApp />} />
+              </Route>
               <Route path="*" element={<NotFound />} />
             </Routes>
             <Toaster />

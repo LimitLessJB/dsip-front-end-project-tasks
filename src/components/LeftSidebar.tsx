@@ -1,9 +1,9 @@
 import React, { useState } from "react";
-import { Icons } from "../constants";
 import { Stock, AppView } from "../types";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Button } from "@/components/ui/button";
+import { Icons } from "../constants";
 import { cn } from "@/lib/utils";
 
 interface LeftSidebarProps {
@@ -30,45 +30,32 @@ const LeftSidebar: React.FC<LeftSidebarProps> = ({
 
   return (
     <aside className="w-full h-full flex flex-col bg-background">
-      {/* Header / Create CTA */}
-      <div className="p-3 border-b">
-        <Button
-          variant={activeView === "ADD_STOCK" ? "default" : "outline"}
-          className="w-full justify-start h-auto py-3 px-4 gap-3"
-          onClick={onCreateNew}
-        >
-          <div className="p-1 rounded-md bg-transparent">
-            <Icons.Plus />
-          </div>
-          <div className="text-left flex-1">
-            <p className="text-sm font-semibold">Activate Stock Engine</p>
-            <p className="text-[10px] opacity-70 font-normal">
-              Create DSIP instance
-            </p>
-          </div>
-        </Button>
+      {/* Search */}
+      <div className="p-4 pb-2">
+        <Input
+          type="text"
+          placeholder="Search stocks (e.g., AMZN)"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          className="h-8 text-xs"
+        />
       </div>
 
       {/* Active Instances List */}
       <ScrollArea className="flex-1">
-        <div className="p-4 space-y-3">
-          <p className="px-2 text-[10px] font-bold text-muted-foreground uppercase tracking-widest mb-2">
-            Active Stock Engines
-          </p>
+        <div className="border border-border rounded-md m-4 mt-0">
+          <div className="p-2 space-y-1">
+            {/* Add stock engine - inside list */}
+            <Button
+              variant="default"
+              size="sm"
+              className="w-full justify-start gap-2 h-9 mb-1"
+              onClick={onCreateNew}
+            >
+              <Icons.Plus className="h-4 w-4" />
+              Add stock engine
+            </Button>
 
-          {/* Search Input */}
-          <div className="px-2">
-            <Input
-              type="text"
-              placeholder="Search stocks..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="h-8 text-xs"
-            />
-          </div>
-
-          {/* Strategies List with Border */}
-          <div className="border border-border rounded-md p-2 space-y-1">
             {filteredStocks.length === 0 ? (
               <div className="text-center p-8 border border-dashed rounded-md">
                 <p className="text-sm text-muted-foreground font-medium">

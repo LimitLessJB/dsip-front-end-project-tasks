@@ -24,35 +24,19 @@ const AuthCallback: React.FC = () => {
       } else {
         setErrorMessage("An error occurred during sign in.");
       }
-
-      if (window.opener) {
-        window.opener.postMessage(
-          { type: "AUTH_ERROR", error },
-          window.location.origin,
-        );
-        setTimeout(() => window.close(), 2000);
-      } else {
-        setTimeout(() => {
-          window.location.href = "/";
-        }, 3000);
-      }
-    } else {
-      // Success — session cookie is now set by the backend
-      setStatus("success");
-
-      if (window.opener) {
-        window.opener.postMessage(
-          { type: "AUTH_SUCCESS" },
-          window.location.origin,
-        );
-        window.close();
-      } else {
-        // Not in popup — validate session then redirect
-        dispatch(checkAuth()).then(() => {
-          window.location.href = "/";
-        });
-      }
+      // Redirect back to landing after showing error
+      setTimeout(() => {
+        window.location.href = "/";
+      }, 3000);
+      return;
     }
+
+    // Success — backend redirected to /auth/callback with session cookie set
+    setStatus("success");
+    dispatch(checkAuth()).then(() => {
+      // Redirect to dashboard (same tab stays on callback route until this runs)
+      window.location.href = "/";
+    });
   }, [dispatch]);
 
   return (

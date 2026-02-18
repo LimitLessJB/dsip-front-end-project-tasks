@@ -1,16 +1,20 @@
-import React, { useState, useEffect } from "react";
-import LeftSidebar from "./LeftSidebar";
+import React, { useState } from "react";
 import { AppView, Stock } from "../types";
 import { Icons } from "../constants";
 import { Button } from "@/components/ui/button";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
-import { ModeToggle } from "./mode-toggle";
-import { cn } from "@/lib/utils";
-
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { useTheme } from "@/components/theme-provider";
+import { ChevronDown, LogOut, Moon, Sun } from "lucide-react";
 import { useAppDispatch, useAppSelector } from "../store/hooks";
 import { logout } from "../store/slices/authSlice";
-import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import {
   Dialog,
@@ -24,6 +28,7 @@ import { Input } from "@/components/ui/input";
 import { syncTrackerData } from "../lib/api.fetcher";
 import { fetchTrackerDetails } from "../store/slices/trackersSlice";
 import { useToast } from "@/hooks/use-toast";
+import MobileStockSearch from "./MobileStockSearch";
 
 interface MainLayoutProps {
   children: React.ReactNode;
@@ -38,6 +43,9 @@ interface MainLayoutProps {
   headerAction?: React.ReactNode;
   showDsipOnly: boolean;
   setShowDsipOnly: (show: boolean) => void;
+  /** When provided, sync popup is controlled by parent (e.g. for RightSideBar in App) */
+  showSyncPopup?: boolean;
+  setShowSyncPopup?: (show: boolean) => void;
 }
 
 const MainLayout: React.FC<MainLayoutProps> = ({
@@ -51,11 +59,12 @@ const MainLayout: React.FC<MainLayoutProps> = ({
   headerTitle,
   headerSubtitle,
   headerAction,
-  showDsipOnly,
-  setShowDsipOnly,
+  showSyncPopup: showSyncPopupProp,
+  setShowSyncPopup: setShowSyncPopupProp,
 }) => {
   const dispatch = useAppDispatch();
   const user = useAppSelector((state) => state.auth.user);
+  const { theme, setTheme } = useTheme();
 
   // Get tracker data from Redux (must be at top level, not inside callback)
   const { selectedTracker } = useAppSelector((state) => state.trackers);
@@ -64,8 +73,11 @@ const MainLayout: React.FC<MainLayoutProps> = ({
     dispatch(logout());
   };
 
-  // Sync Feature State
-  const [showSyncPopup, setShowSyncPopup] = useState(false);
+  // Sync Feature State (use lifted state from parent when provided)
+  const [showSyncPopupLocal, setShowSyncPopupLocal] = useState(false);
+  const showSyncPopup =
+    showSyncPopupProp !== undefined ? showSyncPopupProp : showSyncPopupLocal;
+  const setShowSyncPopup = setShowSyncPopupProp ?? setShowSyncPopupLocal;
   const [syncForm, setSyncForm] = useState({
     totalInvested: "",
     totalShares: "",
@@ -73,39 +85,6 @@ const MainLayout: React.FC<MainLayoutProps> = ({
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
   const { toast } = useToast();
-
-  // Mobile Menu State
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-
-  // Close mobile menu when screen size increases
-  useEffect(() => {
-    const handleResize = () => {
-      if (window.innerWidth >= 768) {
-        setIsMobileMenuOpen(false);
-      }
-    };
-
-    window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
-  }, []);
-
-  // Lock body scroll when mobile menu is open
-  useEffect(() => {
-    if (isMobileMenuOpen) {
-      document.body.style.overflow = "hidden";
-    } else {
-      document.body.style.overflow = "unset";
-    }
-    return () => {
-      document.body.style.overflow = "unset";
-    };
-  }, [isMobileMenuOpen]);
-
-  // Handle stock selection and close mobile menu
-  const handleSelectStock = (id: string) => {
-    onSelectStock(id);
-    setIsMobileMenuOpen(false);
-  };
 
   const handleSync = async () => {
     const userInvested = Number(syncForm.totalInvested);
@@ -172,376 +151,157 @@ const MainLayout: React.FC<MainLayoutProps> = ({
 
   return (
     <div className="flex h-screen w-screen bg-background overflow-hidden font-sans">
-      {/* 1. Left Sidebar - Desktop */}
-      <div className="hidden md:flex h-full w-[300px] shrink-0">
-        <LeftSidebar
-          stocks={stocks}
-          activeView={activeView}
-          selectedStockId={selectedStockId}
-          onSelectStock={onSelectStock}
-          onCreateNew={onCreateNew}
-        />
-      </div>
-
-      {/* 1b. Left Sidebar - Mobile Drawer */}
-      {/* Backdrop */}
-      {isMobileMenuOpen && (
-        <div
-          className="fixed inset-0 bg-background/80 backdrop-blur-sm z-40 md:hidden"
-          onClick={() => setIsMobileMenuOpen(false)}
-        />
-      )}
-
-      {/* Drawer */}
-      <div
-        className={cn(
-          "fixed inset-y-0 left-0 z-50 w-3/4 max-w-sm bg-background border-r shadow-lg transition-transform duration-300 ease-in-out md:hidden",
-          isMobileMenuOpen ? "translate-x-0" : "-translate-x-full",
-        )}
-      >
-        <LeftSidebar
-          stocks={stocks}
-          activeView={activeView}
-          selectedStockId={selectedStockId}
-          onSelectStock={handleSelectStock}
-          onCreateNew={() => {
-            onCreateNew();
-            setIsMobileMenuOpen(false);
-          }}
-        />
-      </div>
-
       {/* 2. Center Content Area */}
       <main className="flex-1 flex flex-col min-w-0 bg-background relative">
         {/* Global Header with Divider */}
         {(headerTitle || activeView === "DASHBOARD") && (
           <>
-            <div className="px-6 py-4 flex items-center justify-between bg-background">
-              <div className="flex items-center gap-3">
-                {/* Mobile Hamburger Menu */}
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="md:hidden -ml-2"
-                  onClick={() => setIsMobileMenuOpen(true)}
-                >
-                  <Icons.Menu className="h-6 w-6" />
-                </Button>
+            {/* ── Mobile pill-bar navbar (md:hidden) ── */}
+            <div className="md:hidden px-3 pt-2.5 pb-2">
+              <div className="flex items-center gap-2.5 h-11 px-3 rounded-2xl bg-muted/40 border border-border/50 shadow-sm">
+                {/* Left icon */}
+                {headerAction ? (
+                  <div className="shrink-0 text-muted-foreground">
+                    {headerAction}
+                  </div>
+                ) : (
+                  <Icons.Home
+                    size={18}
+                    className="shrink-0 text-muted-foreground/70"
+                  />
+                )}
 
+                {/* Center title */}
+                <span className="flex-1 text-sm font-medium text-foreground/80 truncate">
+                  {headerTitle || "Dashboard"}
+                </span>
+
+                {/* Right icons */}
+                {activeView === "DASHBOARD" && (
+                  <button
+                    onClick={onCreateNew}
+                    className="shrink-0 p-1 text-muted-foreground/70 hover:text-foreground transition-colors"
+                  >
+                    <Icons.Plus size={18} />
+                  </button>
+                )}
+                <MobileStockSearch
+                  stocks={stocks}
+                  activeView={activeView}
+                  selectedStockId={selectedStockId}
+                  onSelectStock={onSelectStock}
+                  onCreateNew={onCreateNew}
+                />
+              </div>
+            </div>
+
+            {/* ── Desktop header (hidden on mobile) ── */}
+            <div className="hidden md:flex px-6 py-2 items-center justify-between bg-background">
+              <div className="flex items-center gap-3 min-w-0">
                 {headerAction}
-                <div>
-                  <h1 className="text-xl md:text-2xl font-bold tracking-tight text-foreground">
+                <div className="min-w-0">
+                  <h1 className="text-xl font-bold tracking-tight text-foreground truncate">
                     {headerTitle || "Dashboard"}
                   </h1>
-                  <p className="text-muted-foreground text-xs">
-                    {headerSubtitle || "Portfolio Overview & Operations"}
-                  </p>
                 </div>
               </div>
 
-              {/* Right side: User Profile + Theme Toggle + Action Button */}
-              <div className="flex items-center gap-2 md:gap-4">
+              <div className="flex items-center gap-4">
                 {activeView === "DASHBOARD" && (
                   <Button
                     onClick={onCreateNew}
-                    className="shadow-lg h-9 w-9 p-0 md:h-10 md:w-auto md:px-4 rounded-full md:rounded-md"
+                    className="shadow-lg h-9 px-3 rounded-md text-sm"
                   >
-                    <Icons.Plus className="h-5 w-5" />
-                    <span className="ml-2 hidden md:inline">
-                      Activate Stock Engine
-                    </span>
+                    <Icons.Plus className="h-4 w-4" />
+                    <span className="ml-2">Add Stock Engine</span>
                   </Button>
                 )}
 
-                {/* User Profile */}
-                <div className="hidden xl:flex items-center gap-3 px-3 py-2 rounded-lg bg-muted/30 border">
-                  {user?.profilePicture ? (
-                    <img
-                      src={user.profilePicture}
-                      alt=""
-                      className="w-8 h-8 rounded-full border border-border"
-                    />
-                  ) : (
-                    <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-primary-foreground text-sm font-bold border border-border">
-                      {user?.name?.charAt(0) || "?"}
-                    </div>
-                  )}
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium truncate">
-                      {user?.name || "User"}
-                    </p>
-                    <p className="text-[10px] text-muted-foreground truncate">
-                      {user?.email || ""}
-                    </p>
-                  </div>
-                  <ModeToggle />
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={handleLogout}
-                    title="Sign out"
-                  >
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      width="16"
-                      height="16"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
+                {/* User Profile Dropdown */}
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      className="hidden xl:flex items-center gap-2 px-2.5 py-1.5 h-auto rounded-lg border bg-muted/30 backdrop-blur-sm hover:bg-muted/50"
                     >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"
-                      />
-                    </svg>
-                  </Button>
-                </div>
+                      {user?.profilePicture ? (
+                        <img
+                          src={user.profilePicture}
+                          alt=""
+                          referrerPolicy="no-referrer"
+                          className="w-7 h-7 rounded-full border border-border"
+                        />
+                      ) : (
+                        <div className="w-7 h-7 rounded-full bg-primary flex items-center justify-center text-primary-foreground text-xs font-bold border border-border">
+                          {user?.name?.charAt(0) || "?"}
+                        </div>
+                      )}
+                      <div className="flex flex-col items-start text-left min-w-0 max-w-[140px]">
+                        <span className="text-xs font-medium truncate w-full">
+                          {user?.name || "User"}
+                        </span>
+                        <span className="text-[9px] text-muted-foreground truncate w-full leading-tight">
+                          {user?.email || ""}
+                        </span>
+                      </div>
+                      <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent
+                    align="end"
+                    className="w-52 p-1.5 text-sm"
+                  >
+                    <DropdownMenuLabel className="font-normal px-2 py-1.5">
+                      <div className="flex flex-col gap-0.5">
+                        <p className="text-sm font-medium truncate">
+                          {user?.name || "User"}
+                        </p>
+                        <p className="text-xs text-muted-foreground truncate">
+                          {user?.email || ""}
+                        </p>
+                      </div>
+                    </DropdownMenuLabel>
+                    <DropdownMenuSeparator className="my-1" />
+                    <DropdownMenuItem
+                      className="py-2 px-2 text-sm"
+                      onClick={() =>
+                        setTheme(theme === "dark" ? "light" : "dark")
+                      }
+                    >
+                      {theme === "dark" ? (
+                        <>
+                          <Sun className="mr-2 h-4 w-4" />
+                          Light mode
+                        </>
+                      ) : (
+                        <>
+                          <Moon className="mr-2 h-4 w-4" />
+                          Dark mode
+                        </>
+                      )}
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator className="my-1" />
+                    <DropdownMenuItem
+                      className="py-2 px-2 text-sm"
+                      onClick={handleLogout}
+                    >
+                      <LogOut className="mr-2 h-4 w-4" />
+                      Sign out
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               </div>
             </div>
             <Separator />
           </>
         )}
 
-        <ScrollArea className="flex-1 w-full h-full">{children}</ScrollArea>
+        <div className="flex flex-1 min-h-0">{children}</div>
       </main>
 
-      {/* 3. Right Sidebar - Market Overview & Recent History */}
+      {/* 3. Right Sidebar - Sync popup only (RightSideBar content is in App children) */}
       {activeView === "STOCK_DETAILS" && (
-        <aside className="w-[320px] bg-background flex flex-col h-full hidden xl:flex border-l">
-          <ScrollArea className="flex-1">
-            <div className="p-6 space-y-6">
-              {selectedStockId &&
-                (() => {
-                  const selectedStock = stocks.find(
-                    (s) => s.id === selectedStockId,
-                  );
-
-                  // Use tracker data from Redux (already retrieved at top level)
-                  const useApiData = selectedTracker !== null;
-                  const trackerData = useApiData
-                    ? selectedTracker?.tracker
-                    : null;
-
-                  // If neither hardcoded stock nor API data, return null
-                  if (!selectedStock && !useApiData) return null;
-
-                  // Calculate values from API data or hardcoded stock
-                  let sipQuantity = 0;
-                  let deployedAmount = 0;
-                  let manualInvested = 0;
-                  let currentPrice = 0;
-                  let history: any[] = [];
-
-                  if (useApiData && trackerData) {
-                    // Use API data
-                    sipQuantity =
-                      selectedTracker?.recentExecutions.reduce(
-                        (acc, curr) =>
-                          acc +
-                          curr.executedAmount / (curr.executionPrice || 1),
-                        0,
-                      ) || 0;
-
-                    // Use toggle to select between base and DSIP metrics
-                    deployedAmount = showDsipOnly
-                      ? trackerData.dsip_total_capital_invested_so_far || 0
-                      : trackerData.total_capital_invested_so_far || 0;
-
-                    manualInvested = 0; // API doesn't have manual holdings
-                    currentPrice = trackerData.currentPrice || 0;
-                    history = selectedTracker?.recentExecutions || [];
-                  } else if (selectedStock) {
-                    // Use hardcoded stock data
-                    sipQuantity = selectedStock.history.reduce(
-                      (acc, curr) => acc + curr.amount / curr.price,
-                      0,
-                    );
-                    deployedAmount = selectedStock.deployedAmount;
-                    manualInvested =
-                      selectedStock.quantityOwned *
-                      selectedStock.averagePriceOwned;
-                    currentPrice = selectedStock.currentPrice;
-                    history = selectedStock.history;
-                  }
-
-                  // Conditional Logic based on Toggle
-                  const totalInvestedStock = showDsipOnly
-                    ? deployedAmount
-                    : manualInvested + deployedAmount;
-
-                  const relevantShares = showDsipOnly
-                    ? sipQuantity
-                    : (selectedStock?.quantityOwned || 0) + sipQuantity;
-
-                  const currentValueStock = useApiData
-                    ? showDsipOnly
-                      ? trackerData?.dsip_total_market_value || 0
-                      : trackerData?.total_market_value || 0
-                    : relevantShares * currentPrice;
-                  const totalPLStock = currentValueStock - totalInvestedStock;
-                  const isProfitStock = totalPLStock >= 0;
-
-                  return (
-                    <>
-                      <div className="flex items-center justify-between">
-                        <div className="space-y-1">
-                          <h3 className="text-lg font-bold tracking-tight">
-                            Investment
-                          </h3>
-                          <p className="text-sm text-muted-foreground">
-                            Performance
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <Label
-                            htmlFor="dsip-toggle"
-                            className="text-[10px] uppercase font-bold text-muted-foreground"
-                          >
-                            DSIP Only
-                          </Label>
-                          <Switch
-                            id="dsip-toggle"
-                            checked={showDsipOnly}
-                            onCheckedChange={setShowDsipOnly}
-                            className="scale-75"
-                          />
-                        </div>
-                      </div>
-
-                      {/* Sync Button */}
-                      {!showDsipOnly && (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => setShowSyncPopup(true)}
-                          className="w-full h-8 text-xs bg-background hover:bg-muted border-dashed mb-2"
-                        >
-                          <Icons.Refresh className="mr-2 w-3.5 h-3.5" /> Sync
-                          Portfolio
-                        </Button>
-                      )}
-
-                      <div className="grid gap-4">
-                        <div className="p-4 rounded-xl bg-card border shadow-sm space-y-3">
-                          <div className="flex items-center gap-1">
-                            <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                              {showDsipOnly
-                                ? "DSIP Invested"
-                                : "Total Invested"}
-                            </span>
-                          </div>
-                          <div className="text-2xl font-bold">
-                            $
-                            {totalInvestedStock.toLocaleString(undefined, {
-                              minimumFractionDigits: 2,
-                              maximumFractionDigits: 2,
-                            })}
-                          </div>
-                        </div>
-
-                        <div className="p-4 rounded-xl bg-card border shadow-sm space-y-3">
-                          <div className="flex items-center gap-1">
-                            <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                              Current Value
-                            </span>
-                            {isProfitStock ? (
-                              <Icons.ArrowUp className="w-4 h-4 text-emerald-500" />
-                            ) : (
-                              <Icons.ArrowDown className="w-4 h-4 text-red-500" />
-                            )}
-                          </div>
-
-                          <div className="text-2xl font-bold">
-                            $
-                            {currentValueStock.toLocaleString(undefined, {
-                              minimumFractionDigits: 2,
-                              maximumFractionDigits: 2,
-                            })}
-                          </div>
-                        </div>
-
-                        <div
-                          className={cn(
-                            "p-4 rounded-xl border shadow-sm space-y-1",
-                            isProfitStock
-                              ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-700 dark:text-emerald-400"
-                              : "bg-red-500/10 border-red-500/20 text-red-700 dark:text-red-400",
-                          )}
-                        >
-                          <span className="text-xs font-semibold opacity-80 uppercase tracking-wider">
-                            Total P&L
-                          </span>
-                          <div className="text-3xl font-black tracking-tight">
-                            {isProfitStock ? "+" : ""}$
-                            {totalPLStock.toLocaleString(undefined, {
-                              minimumFractionDigits: 2,
-                              maximumFractionDigits: 2,
-                            })}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="space-y-3 pt-8">
-                        <h4 className="text-xs font-bold text-muted-foreground uppercase tracking-widest">
-                          Recent History
-                        </h4>
-                        <div className="space-y-2">
-                          {(() => {
-                            if (history.length === 0) {
-                              return (
-                                <p className="text-xs text-muted-foreground italic">
-                                  No transactions recorded yet.
-                                </p>
-                              );
-                            }
-
-                            // Sort and slice history
-                            const sortedHistory = [...history]
-                              .sort((a, b) => {
-                                const dateA = useApiData
-                                  ? new Date(a.createdAt).getTime()
-                                  : new Date(a.date).getTime();
-                                const dateB = useApiData
-                                  ? new Date(b.createdAt).getTime()
-                                  : new Date(b.date).getTime();
-                                return dateB - dateA;
-                              })
-                              .slice(0, 15);
-
-                            return sortedHistory.map((tx, i) => {
-                              // Handle both API format and hardcoded format
-                              const date = useApiData ? tx.createdAt : tx.date;
-                              const amount = useApiData
-                                ? tx.executedAmount
-                                : tx.amount;
-
-                              return (
-                                <div
-                                  key={i}
-                                  className="flex justify-between items-center p-3 border rounded-xl bg-card text-sm shadow-sm transition-colors hover:bg-accent/50"
-                                >
-                                  <div className="flex flex-col gap-0.5">
-                                    <span className="text-xs font-semibold text-muted-foreground">
-                                      {new Date(date).toLocaleDateString()}
-                                    </span>
-                                  </div>
-                                  <span className="font-mono font-bold">
-                                    ${amount.toLocaleString()}
-                                  </span>
-                                </div>
-                              );
-                            });
-                          })()}
-                        </div>
-                      </div>
-                    </>
-                  );
-                })()}
-            </div>
-          </ScrollArea>
-
+        <aside className="hidden xl:block w-0 overflow-visible">
           {/* Sync Popup - Manual Calibration */}
           <Dialog open={showSyncPopup} onOpenChange={setShowSyncPopup}>
             <DialogContent className="sm:max-w-md">

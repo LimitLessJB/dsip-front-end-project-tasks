@@ -133,11 +133,6 @@ const StockDetails: React.FC<StockDetailsProps> = ({
   };
 
   // Display values for UI
-  const displaySymbol = getDisplayValue(
-    trackerData?.stock_symbol,
-    stock.symbol,
-  );
-  const displayName = getDisplayValue(trackerData?.stockName, stock.name);
   const displayConvictionYears = getDisplayValue(
     trackerData?.conviction_period_years,
     stock.convictionYears,
@@ -153,10 +148,6 @@ const StockDetails: React.FC<StockDetailsProps> = ({
   const displayPartitionMonths = getDisplayValue(
     trackerData?.partition_months,
     stock.partitionMonths,
-  );
-  const displayDeployedAmount = getDisplayValue(
-    trackerData?.total_capital_invested_so_far,
-    stock.deployedAmount,
   );
   const displaySharesHeld = getDisplayValue(
     trackerData?.shares_held_so_far,
@@ -343,8 +334,6 @@ const StockDetails: React.FC<StockDetailsProps> = ({
       ? ((currentMarketValue - totalInvested) / totalInvested) * 100
       : 0;
 
-  const avgBuyPrice = totalShares > 0 ? totalInvested / totalShares : 0;
-
   // Progress - Use API data if available
   const currentCycle =
     useApiData && trackerData
@@ -362,7 +351,6 @@ const StockDetails: React.FC<StockDetailsProps> = ({
       : stock.daysInvested || 14;
 
   const cycleLength = displayPartitionMonths;
-  const daysRemaining = cycleLength - (daysInvested % cycleLength);
 
   // Handle sync portfolio
   const handleSync = async () => {
@@ -635,9 +623,9 @@ const StockDetails: React.FC<StockDetailsProps> = ({
                     Enter today's price conditions to generate your smart order.
                   </CardDescription>
                 </CardHeader>
-                <CardContent className="space-y-3 p-4">
-                  {/* Main Controls - Side by Side */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5 md:gap-4">
+                <CardContent className="space-y-3 p-4 pb-0">
+                  {/* Main Controls - Stacked */}
+                  <div className="flex flex-col gap-5">
                     {/* Current Price Change */}
                     <div className="space-y-2">
                       <Label className="text-sm font-semibold flex items-center gap-1.5">
@@ -668,7 +656,7 @@ const StockDetails: React.FC<StockDetailsProps> = ({
                     </div>
 
                     {/* Conviction Adjustment */}
-                    <div className="space-y-2">
+                    <div className="space-y-2 pb-2">
                       <div className="flex justify-between items-center gap-2">
                         <Label className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
                           Daily Conviction
