@@ -1,21 +1,14 @@
 import React, { useEffect } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, Outlet, useNavigate, useParams } from 'react-router-dom';
+import { BrowserRouter, Navigate, Outlet } from 'react-router-dom';
 import { Provider } from 'react-redux';
 import { store } from './store';
 import { useAppDispatch, useAppSelector } from './store/hooks';
-import { checkAuth, clearAuth } from './store/slices/authSlice';
-import { updateStock, setSelectedStock, setTempStrategyConfig, setShowDsipOnly, setStocks } from './store/slices/stocksSlice';
-import { showCelebrationModal, hideCelebrationModal } from './store/slices/uiSlice';
-import { fetchTrackerDetails, createTracker, fetchAllTrackers } from './store/slices/trackersSlice';
-import { setOnUnauthorized } from './lib/api';
-import { Stock, LoadFactor } from './types';
+import { setStocks } from './store/slices/stocksSlice';
+import { hideCelebrationModal } from './store/slices/uiSlice';
+import { fetchAllTrackers } from './store/slices/trackersSlice';
+import { Stock } from './types';
 
 import LandingPage from './components/LandingPage';
-import AuthCallback from './components/AuthCallback';
-import UnauthorizedAccess from './components/UnauthorizedAccess';
-import Dashboard from './components/Dashboard';
-import AddStock from './components/AddStock';
-import StockDetails from './components/StockDetails';
 import MainLayout from './components/MainLayout';
 import { ThemeProvider } from './components/theme-provider';
 
@@ -29,16 +22,10 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from '@/components/ui/button';
 import { Toaster } from "@/components/ui/toaster";
-import NotFound from './components/NotFound';
-
-const LoadingSpinner: React.FC = () => (
-  <div className="min-h-screen bg-gradient-to-b from-slate-900 to-slate-950 flex items-center justify-center">
-    <div className="w-12 h-12 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin" />
-  </div>
-);
+import { AppRoutes } from './components/Router';
 
 // Shows landing page for unauthenticated users, redirects to /dashboard if authenticated
-const LandingGuard: React.FC = () => {
+export const LandingGuard: React.FC = () => {
   const { isAuthenticated } = useAppSelector(state => state.auth);
 
   if (isAuthenticated) {
@@ -49,7 +36,7 @@ const LandingGuard: React.FC = () => {
 };
 
 // Protected app shell — auth guard, data loading, layout wrapper
-const AppShell: React.FC = () => {
+export const AppShell: React.FC = () => {
   const dispatch = useAppDispatch();
   const { isAuthenticated } = useAppSelector(state => state.auth);
   const { trackers } = useAppSelector(state => state.trackers);
@@ -121,166 +108,6 @@ const AppShell: React.FC = () => {
         </DialogContent>
       </Dialog>
     </>
-  );
-};
-
-// Page wrapper: Dashboard
-const DashboardPage: React.FC = () => {
-  const navigate = useNavigate();
-  const dispatch = useAppDispatch();
-  const { stocks } = useAppSelector(state => state.stocks);
-
-  return (
-    <Dashboard
-      stocks={stocks}
-      onAddStock={() => {
-        dispatch(setTempStrategyConfig(undefined));
-        navigate('/add-stock');
-      }}
-      onSelectStock={(id) => {
-        dispatch(setSelectedStock(id));
-        const trackerId = parseInt(id);
-        if (!isNaN(trackerId)) {
-          dispatch(fetchTrackerDetails(trackerId));
-        }
-        navigate(`/tracker/${id}`);
-      }}
-    />
-  );
-};
-
-// Page wrapper: Add Stock
-const AddStockPage: React.FC = () => {
-  const navigate = useNavigate();
-  const dispatch = useAppDispatch();
-  const { stocks, tempStrategyConfig } = useAppSelector(state => state.stocks);
-
-  const handleAddStock = async (newStock: Stock) => {
-    const deploymentStyleMap: Record<LoadFactor, string> = {
-      [LoadFactor.GRADUAL]: 'GRADUAL',
-      [LoadFactor.MODERATE]: 'MODERATE',
-      [LoadFactor.AGGRESSIVE]: 'AGGRESSIVE',
-    };
-
-    try {
-      const requestPayload = {
-        stock_symbol: newStock.symbol,
-        conviction_period_years: newStock.convictionYears,
-        total_capital_planned: newStock.totalBudget,
-        partition_months: newStock.partitionMonths,
-        deployment_style: deploymentStyleMap[newStock.loadFactor],
-        base_conviction_score: newStock.convictionLevel,
-        initial_invested_amount: newStock.averagePriceOwned,
-        initial_shares_held: newStock.quantityOwned,
-        is_fractional_shares_allowed: true,
-      };
-
-      await dispatch(createTracker(requestPayload)).unwrap();
-
-      if (stocks.length === 0) {
-        dispatch(showCelebrationModal());
-      }
-
-      dispatch(fetchAllTrackers());
-      navigate('/dashboard');
-    } catch (error: any) {
-      console.error('[App] Failed to create tracker:', error);
-      alert(`Failed to create tracker: ${error.message || 'Unknown error'}`);
-    }
-  };
-
-  return (
-    <AddStock
-      onBack={() => navigate('/dashboard')}
-      onAdd={handleAddStock}
-      initialValues={tempStrategyConfig}
-    />
-  );
-};
-
-// Page wrapper: Stock/Tracker Details
-const TrackerPage: React.FC = () => {
-  const { id } = useParams<{ id: string }>();
-  const navigate = useNavigate();
-  const dispatch = useAppDispatch();
-  const { stocks, showDsipOnly } = useAppSelector(state => state.stocks);
-
-  useEffect(() => {
-    if (id) {
-      dispatch(setSelectedStock(id));
-      const trackerId = parseInt(id);
-      if (!isNaN(trackerId)) {
-        dispatch(fetchTrackerDetails(trackerId));
-      }
-    }
-  }, [id, dispatch]);
-
-  const selectedStock = stocks.find(s => s.id === id);
-  const stockToUse = selectedStock || {
-    id: id || '',
-    symbol: 'Loading...',
-    name: 'Loading...',
-    convictionYears: 5,
-    partitionMonths: 1,
-    loadFactor: 'Aggressive' as any,
-    totalBudget: 0,
-    deployedAmount: 0,
-    currentAverage: 0,
-    currentPrice: 0,
-    isPaused: false,
-    history: [],
-    quantityOwned: 0,
-    averagePriceOwned: 0,
-    convictionLevel: 75,
-    priceMovementPct: 0,
-  };
-
-  return (
-    <StockDetails
-      stock={stockToUse}
-      onBack={() => navigate('/dashboard')}
-      onUpdate={(s) => dispatch(updateStock(s))}
-      onCopyStrategy={(config) => {
-        dispatch(setTempStrategyConfig(config));
-        navigate('/add-stock');
-      }}
-      showDsipOnly={showDsipOnly}
-      setShowDsipOnly={(show) => dispatch(setShowDsipOnly(show))}
-    />
-  );
-};
-
-// Top-level auth initializer — runs checkAuth once, shows spinner while loading
-const AppRoutes: React.FC = () => {
-  const dispatch = useAppDispatch();
-  const { isLoading } = useAppSelector(state => state.auth);
-
-  useEffect(() => {
-    setOnUnauthorized(() => {
-      dispatch(clearAuth());
-    });
-  }, [dispatch]);
-
-  useEffect(() => {
-    dispatch(checkAuth());
-  }, [dispatch]);
-
-  if (isLoading) {
-    return <LoadingSpinner />;
-  }
-
-  return (
-    <Routes>
-      <Route path="/auth/callback" element={<AuthCallback />} />
-      <Route path="/auth/unauthorized" element={<UnauthorizedAccess />} />
-      <Route path="/" element={<LandingGuard />} />
-      <Route element={<AppShell />}>
-        <Route path="/dashboard" element={<DashboardPage />} />
-        <Route path="/add-stock" element={<AddStockPage />} />
-        <Route path="/tracker/:id" element={<TrackerPage />} />
-      </Route>
-      <Route path="*" element={<NotFound />} />
-    </Routes>
   );
 };
 
