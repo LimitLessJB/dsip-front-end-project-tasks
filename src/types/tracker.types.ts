@@ -128,6 +128,8 @@ export interface PortfolioSummary {
   totalCapitalPlanned: number;
   totalCapitalInvested: number;
   totalCurrentValue: number;
+  dsipTotalCapitalInvested: number;
+  dsipTotalCurrentValue: number;
 }
 
 export interface GetAllTrackersResponse {

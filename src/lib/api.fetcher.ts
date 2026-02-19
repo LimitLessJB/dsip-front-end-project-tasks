@@ -133,8 +133,10 @@ export async function getAllTrackers(): Promise<GetAllTrackersResponse> {
         totalTrackers: trackers.length,
         activeTrackers: trackers.length,
         totalCapitalPlanned: data.total_market_value || 0,
-        totalCapitalInvested: data.dsip_total_capital_invested_so_far || 0,
-        totalCurrentValue: data.dsip_total_market_value || 0,
+        totalCapitalInvested: data.total_capital_invested_so_far || 0,
+        totalCurrentValue: data.total_market_value || 0,
+        dsipTotalCapitalInvested: data.dsip_total_capital_invested_so_far || 0,
+        dsipTotalCurrentValue: data.dsip_total_market_value || 0,
       },
     };
 
