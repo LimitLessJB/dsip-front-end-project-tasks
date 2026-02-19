@@ -210,6 +210,9 @@ export async function getTrackerDetails(
         createdAt: data.created_at || new Date().toISOString(),
         stockName: data.name || 'Unknown',
         currentPrice: data.current_total_value || 0,
+        current_avg: data.current_avg,
+        dsip_current_avg: data.dsip_current_avg,
+        current_market_price: data.current_market_price,
         live_investment_cycle: data.live_investment_cycle ? {
           total_capital_invested_so_far: data.live_investment_cycle.total_capital_invested_so_far || 0,
           partition_progress: data.live_investment_cycle.partition_progress || 0,
