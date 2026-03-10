@@ -56,7 +56,12 @@ const AddStock: React.FC<AddStockProps> = ({ onBack, onAdd, initialValues }) => 
   const [symbol, setSymbol] = useState(initialValues?.symbol || '');
   const [budget, setBudget] = useState(initialValues?.totalBudget?.toString() || '');
   const [partition, setPartition] = useState(initialValues?.partitionMonths?.toString() || '');
-  const [convictionYears, setConvictionYears] = useState(initialValues?.convictionYears?.toString() || '');
+  // UI input is MONTHS; backend persists YEARS (can be decimals).
+  // We keep the internal Stock model as `convictionYears` for minimal code churn elsewhere.
+  const initialConvictionMonths = initialValues?.convictionYears
+    ? Math.max(1, Math.round(initialValues.convictionYears * 12))
+    : undefined;
+  const [convictionMonths, setConvictionMonths] = useState(initialConvictionMonths?.toString() || '');
   const [loadFactor, setLoadFactor] = useState<LoadFactor>(initialValues?.loadFactor || LoadFactor.MODERATE);
 
   const [quantityOwned, setQuantityOwned] = useState('');
@@ -72,7 +77,7 @@ const AddStock: React.FC<AddStockProps> = ({ onBack, onAdd, initialValues }) => 
         const newErrors = { ...prev };
         // Clear the error based on which setter is being used
         if (setter === setBudget) delete newErrors.budget;
-        if (setter === setConvictionYears) delete newErrors.convictionYears;
+        if (setter === setConvictionMonths) delete newErrors.convictionMonths;
         if (setter === setPartition) delete newErrors.partition;
         return newErrors;
       });
@@ -124,9 +129,9 @@ const AddStock: React.FC<AddStockProps> = ({ onBack, onAdd, initialValues }) => 
       errors.budget = 'Total Capital Allocation must be greater than 0';
     }
 
-    // Validate conviction years
-    if (!convictionYears || convictionYears.trim() === '' || Number(convictionYears) <= 0) {
-      errors.convictionYears = 'Conviction period must be at least 1 year';
+    // Validate conviction months
+    if (!convictionMonths || convictionMonths.trim() === '' || Number(convictionMonths) <= 0) {
+      errors.convictionMonths = 'Conviction period must be at least 1 month';
     }
 
     // Validate partition months
@@ -175,13 +180,17 @@ const AddStock: React.FC<AddStockProps> = ({ onBack, onAdd, initialValues }) => 
   const handleConfirm = () => {
     if (!stockData) return;
 
+    const months = Number(convictionMonths);
+    // Keep a stable decimal representation to avoid float noise.
+    const convictionYears = Number((months / 12).toFixed(6));
+
     const newStock: Stock = {
       id: Date.now().toString(),
       symbol: stockData.symbol,
       name: stockData.company?.name || stockData.symbol,
       totalBudget: Number(budget),
       partitionMonths: Number(partition),
-      convictionYears: Number(convictionYears),
+      convictionYears,
       loadFactor,
       deployedAmount: 0,
       currentAverage: Number(averagePriceOwned),
@@ -345,22 +354,27 @@ const AddStock: React.FC<AddStockProps> = ({ onBack, onAdd, initialValues }) => 
                 <div className="grid gap-2">
                   <Label className="flex items-center gap-2">
                     <Icons.Clock size={16} />
-                    Conviction Period (Years)
-                    <InfoTooltip text="How long do you strongly believe in this stock?" />
+                    Conviction Period (Months)
+                    <InfoTooltip text="How long do you strongly believe in this stock? (Stored as years in the system.)" />
                   </Label>
                   <Input
                     inputMode="numeric"
-                    value={convictionYears}
-                    onChange={e => handlePositiveIntegerInput(e.target.value, setConvictionYears)}
-                    placeholder="3"
+                    value={convictionMonths}
+                    onChange={e => handlePositiveIntegerInput(e.target.value, setConvictionMonths)}
+                    placeholder="12"
                     className={cn(
-                      validationErrors.convictionYears && "border-red-500 focus-visible:ring-red-500"
+                      validationErrors.convictionMonths && "border-red-500 focus-visible:ring-red-500"
                     )}
                   />
-                  {validationErrors.convictionYears && (
+                  {validationErrors.convictionMonths && (
                     <p className="text-xs text-red-500 flex items-center gap-1">
                       <Icons.AlertCircle size={12} />
-                      {validationErrors.convictionYears}
+                      {validationErrors.convictionMonths}
+                    </p>
+                  )}
+                  {convictionMonths && Number(convictionMonths) > 0 && (
+                    <p className="text-[10px] text-muted-foreground">
+                      Stored as {Number((Number(convictionMonths) / 12).toFixed(6))} years
                     </p>
                   )}
                 </div>

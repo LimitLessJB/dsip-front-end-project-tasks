@@ -90,6 +90,7 @@ const StockDetails: React.FC<StockDetailsProps> = ({ stock, onBack, onUpdate, on
 
   // Display values for UI
   const displayConvictionYears = getDisplayValue(trackerData?.conviction_period_years, stock.convictionYears);
+  const displayConvictionMonths = Math.max(1, Math.round(Number(displayConvictionYears || 0) * 12));
   const displayTotalBudget = getDisplayValue(trackerData?.total_capital_planned, stock.totalBudget);
   const displayConvictionLevel = getDisplayValue(trackerData?.base_conviction_score, stock.convictionLevel);
   const displayPartitionMonths = getDisplayValue(trackerData?.partition_months, stock.partitionMonths);
@@ -103,13 +104,26 @@ const StockDetails: React.FC<StockDetailsProps> = ({ stock, onBack, onUpdate, on
   // Get deployment style as text
   const getDeploymentStyleText = () => {
     if (!useApiData || !trackerData) return stock.loadFactor;
-    // API mapping: 1=GRADUAL, 2=MODERATE, 3=AGGRESSIVE
-    const styleMap: Record<number, string> = {
+    const raw = (trackerData as any).deployment_style;
+
+    // Backend may return either a numeric enum or an uppercase string.
+    if (typeof raw === 'string') {
+      const styleMapStr: Record<string, string> = {
+        GRADUAL: 'Gradual Build',
+        MODERATE: 'Balanced Build',
+        AGGRESSIVE: 'Aggressive Early Build',
+        BALANCED: 'Balanced Build',
+      };
+      return styleMapStr[raw.toUpperCase()] || 'Balanced Build';
+    }
+
+    // Fallback: numeric mapping (supports 1..3)
+    const styleMapNum: Record<number, string> = {
       1: 'Gradual Build',
       2: 'Balanced Build',
       3: 'Aggressive Early Build',
     };
-    return styleMap[trackerData.deployment_style] || 'Balanced Build';
+    return styleMapNum[Number(raw)] || 'Balanced Build';
   };
   const displayLoadFactor = getDeploymentStyleText();
   // ===== END API DATA SETUP =====
@@ -124,7 +138,7 @@ const StockDetails: React.FC<StockDetailsProps> = ({ stock, onBack, onUpdate, on
   const [isConfirming, setIsConfirming] = useState(false);
   const [editConfig, setEditConfig] = useState({
     totalBudget: stock.totalBudget,
-    convictionYears: stock.convictionYears,
+    convictionMonths: Math.max(1, Math.round(stock.convictionYears * 12)),
     loadFactor: stock.loadFactor,
     partitionMonths: stock.partitionMonths,
     convictionLevel: stock.convictionLevel,
@@ -770,7 +784,7 @@ const StockDetails: React.FC<StockDetailsProps> = ({ stock, onBack, onUpdate, on
 
                       setEditConfig({
                         totalBudget: displayTotalBudget,
-                        convictionYears: displayConvictionYears,
+                        convictionMonths: displayConvictionMonths,
                         loadFactor: (loadFactorMap[displayLoadFactor] || displayLoadFactor) as any,
                         partitionMonths: displayPartitionMonths,
                         convictionLevel: displayConvictionLevel,
@@ -790,7 +804,7 @@ const StockDetails: React.FC<StockDetailsProps> = ({ stock, onBack, onUpdate, on
                     <>
                       <div className="flex justify-between md:block border-b md:border-0 pb-2 md:pb-0 border-dashed border-muted">
                         <p className="text-xs text-muted-foreground">Conviction Period</p>
-                        <p className="font-semibold">{displayConvictionYears} Years</p>
+                        <p className="font-semibold">{displayConvictionMonths} Months</p>
                       </div>
                       <div className="flex justify-between md:block border-b md:border-0 pb-2 md:pb-0 border-dashed border-muted">
                         <p className="text-xs text-muted-foreground">Total Budget</p>
@@ -825,13 +839,16 @@ const StockDetails: React.FC<StockDetailsProps> = ({ stock, onBack, onUpdate, on
                     // EDIT VIEW
                     <>
                       <div className="space-y-2">
-                        <Label className="text-xs font-semibold">Conviction Period (Years)</Label>
+                        <Label className="text-xs font-semibold">Conviction Period (Months)</Label>
                         <Input
                           type="number"
                           className="h-10 md:h-8"
-                          value={editConfig.convictionYears || ''}
-                          onChange={e => setEditConfig({ ...editConfig, convictionYears: e.target.value === '' ? 0 : Number(e.target.value) })}
+                          value={editConfig.convictionMonths || ''}
+                          onChange={e => setEditConfig({ ...editConfig, convictionMonths: e.target.value === '' ? 0 : Number(e.target.value) })}
                         />
+                        <p className="text-[10px] text-muted-foreground">
+                          Stored as {Number(((editConfig.convictionMonths || 0) / 12).toFixed(6))} years
+                        </p>
                       </div>
                       <div className="space-y-2">
                         <Label className="text-xs font-semibold">Total Budget ($)</Label>
@@ -939,6 +956,7 @@ const StockDetails: React.FC<StockDetailsProps> = ({ stock, onBack, onUpdate, on
                           // Get current values for comparison
                           const currentTotalBudget = displayTotalBudget;
                           const currentConvictionYears = displayConvictionYears;
+                          const currentConvictionMonths = displayConvictionMonths;
                           const currentPartitionMonths = displayPartitionMonths;
 
                           // Rule 1: total_capital_planned can only INCREASE
@@ -947,8 +965,8 @@ const StockDetails: React.FC<StockDetailsProps> = ({ stock, onBack, onUpdate, on
                           }
 
                           // Rule 2: conviction_period_years can only INCREASE
-                          if (editConfig.convictionYears < currentConvictionYears) {
-                            errors['Conviction Period'] = `Can only increase (current: ${currentConvictionYears} years)`;
+                          if (editConfig.convictionMonths < currentConvictionMonths) {
+                            errors['Conviction Period'] = `Can only increase (current: ${currentConvictionMonths} months)`;
                           }
 
                           // Rule 3: partition_months can be increased or decreased (no restriction)
@@ -968,13 +986,17 @@ const StockDetails: React.FC<StockDetailsProps> = ({ stock, onBack, onUpdate, on
                           setValidationErrors({});
 
                           // Check if any values have actually changed
-                          const currentLoadFactor = useApiData && trackerData ?
-                            (['GRADUAL', 'MODERATE', 'AGGRESSIVE'][trackerData.deployment_style - 1] || 'MODERATE') :
-                            stock.loadFactor;
+                          const currentLoadFactor = (() => {
+                            if (!(useApiData && trackerData)) return stock.loadFactor;
+                            const raw = (trackerData as any).deployment_style;
+                            if (typeof raw === 'string') return raw.toUpperCase();
+                            const n = Number(raw);
+                            return (['GRADUAL', 'MODERATE', 'AGGRESSIVE'][n - 1] || 'MODERATE');
+                          })();
 
                           const hasChanges =
                             editConfig.totalBudget !== currentTotalBudget ||
-                            editConfig.convictionYears !== currentConvictionYears ||
+                            editConfig.convictionMonths !== currentConvictionMonths ||
                             editConfig.partitionMonths !== currentPartitionMonths ||
                             editConfig.loadFactor !== currentLoadFactor ||
                             editConfig.convictionLevel !== displayConvictionLevel;
@@ -990,7 +1012,7 @@ const StockDetails: React.FC<StockDetailsProps> = ({ stock, onBack, onUpdate, on
                           // Legacy validation for warning modal
                           const isSafe =
                             editConfig.totalBudget >= stock.totalBudget &&
-                            editConfig.convictionYears >= stock.convictionYears &&
+                            editConfig.convictionMonths >= Math.round(stock.convictionYears * 12) &&
                             editConfig.loadFactor === stock.loadFactor &&
                             editConfig.convictionLevel === stock.convictionLevel;
 
@@ -1001,10 +1023,11 @@ const StockDetails: React.FC<StockDetailsProps> = ({ stock, onBack, onUpdate, on
                               try {
                                 const { updateTracker } = await import('../lib/api.fetcher');
 
+                                const convictionYearsToSave = Number(((editConfig.convictionMonths || 0) / 12).toFixed(6));
 
                                 await updateTracker(trackerData.trackerId, {
                                   total_capital_planned: editConfig.totalBudget,
-                                  conviction_period_years: editConfig.convictionYears,
+                                  conviction_period_years: convictionYearsToSave,
                                   partition_months: editConfig.partitionMonths,
                                   deployment_style: editConfig.loadFactor,
                                   base_conviction_score: editConfig.convictionLevel,
@@ -1024,7 +1047,15 @@ const StockDetails: React.FC<StockDetailsProps> = ({ stock, onBack, onUpdate, on
                               }
                             }
 
-                            onUpdate({ ...stock, ...editConfig });
+                            // Keep Stock model as years
+                            onUpdate({
+                              ...stock,
+                              totalBudget: editConfig.totalBudget,
+                              convictionYears: Number(((editConfig.convictionMonths || 0) / 12).toFixed(6)),
+                              loadFactor: editConfig.loadFactor as any,
+                              partitionMonths: editConfig.partitionMonths,
+                              convictionLevel: editConfig.convictionLevel,
+                            });
                             setIsEditing(false);
                           } else {
                             setShowWarning(true);
@@ -1035,7 +1066,7 @@ const StockDetails: React.FC<StockDetailsProps> = ({ stock, onBack, onUpdate, on
                       <Button size="sm" variant="ghost" onClick={() => {
                         setEditConfig({
                           totalBudget: stock.totalBudget,
-                          convictionYears: stock.convictionYears,
+                          convictionMonths: Math.max(1, Math.round(stock.convictionYears * 12)),
                           loadFactor: stock.loadFactor,
                           partitionMonths: stock.partitionMonths,
                           convictionLevel: stock.convictionLevel
@@ -1066,7 +1097,7 @@ const StockDetails: React.FC<StockDetailsProps> = ({ stock, onBack, onUpdate, on
                     // Discard
                     setEditConfig({
                       totalBudget: stock.totalBudget,
-                      convictionYears: stock.convictionYears,
+                      convictionMonths: Math.max(1, Math.round(stock.convictionYears * 12)),
                       loadFactor: stock.loadFactor,
                       partitionMonths: stock.partitionMonths,
                       convictionLevel: stock.convictionLevel
@@ -1082,7 +1113,11 @@ const StockDetails: React.FC<StockDetailsProps> = ({ stock, onBack, onUpdate, on
                       onCopyStrategy({
                         symbol: stock.symbol,
                         name: stock.name,
-                        ...editConfig
+                        totalBudget: editConfig.totalBudget,
+                        convictionYears: Number(((editConfig.convictionMonths || 0) / 12).toFixed(6)),
+                        loadFactor: editConfig.loadFactor as any,
+                        partitionMonths: editConfig.partitionMonths,
+                        convictionLevel: editConfig.convictionLevel,
                       });
                     }
                   }}>
