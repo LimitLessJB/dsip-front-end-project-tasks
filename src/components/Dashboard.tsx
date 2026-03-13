@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label';
 import { useAppDispatch, useAppSelector } from '../store/hooks';
 import { fetchAllTrackers } from '../store/slices/trackersSlice';
 import { setShowDsipOnly } from '../store/slices/stocksSlice';
+import { useNavigate } from "react-router-dom";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -35,6 +36,8 @@ interface DashboardProps {
 
 const Dashboard: React.FC<DashboardProps> = ({ stocks, onAddStock, onSelectStock }) => {
   const dispatch = useAppDispatch();
+
+  const navigate = useNavigate();  // navigate to Documentation , Simulation page
 
   // Delete confirmation state
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -144,6 +147,19 @@ const Dashboard: React.FC<DashboardProps> = ({ stocks, onAddStock, onSelectStock
 
         {/* Main Content */}
         <div className="space-y-6">
+
+      
+        {/* Navigation buttons for Documentation and Simulation pages*/} 
+            <div className="flex gap-4 mb-4"> 
+          <Button variant="outline" onClick={() => navigate("/documentation")}> 
+            📘 Documentation
+          </Button>
+
+          <Button variant="outline" onClick={() => navigate("/simulation")}>
+            ⚙️ Simulation
+          </Button>
+        </div>
+
 
           {/* Actions are removed as per request. 
             If we need to access them, we might need a dedicated page or a different entry point. 
