@@ -10,6 +10,10 @@ import { HomePage } from "./HomePage";
 import { AddStockPage } from "./AddStockPage";
 import { TrackerPage } from "./TrackerPage";
 import NotFound from "./NotFound";
+import Documentation from "./Documentation";
+import Simulation from "./Simulation";
+import ProtectedRoute from "./ProtectedRoute";
+import SimulationResult from "./SimulationResult";
 
 const LoadingSpinner: React.FC = () => (
   <div className="min-h-screen bg-gradient-to-b from-slate-900 to-slate-950 flex items-center justify-center">
@@ -46,6 +50,12 @@ export const AppRoutes: React.FC = () => {
         <Route path="/tracker/:id" element={<TrackerPage />} />
       </Route>
       <Route path="*" element={<NotFound />} />
+              {/* Protected routes */}
+    <Route element={<ProtectedRoute />}>
+      <Route path="/documentation" element={<Documentation />} />
+      <Route path="/simulation" element={<Simulation />} />
+      <Route path="/simulationresult" element={<SimulationResult />} />
+    </Route>
     </Routes>
   );
 };

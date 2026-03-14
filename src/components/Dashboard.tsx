@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label';
 import { useAppDispatch, useAppSelector } from '../store/hooks';
 import { fetchAllTrackers } from '../store/slices/trackersSlice';
 import { setShowDsipOnly } from '../store/slices/stocksSlice';
+import { useNavigate } from "react-router-dom";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -35,6 +36,7 @@ interface DashboardProps {
 
 const Dashboard: React.FC<DashboardProps> = ({ stocks, onAddStock, onSelectStock }) => {
   const dispatch = useAppDispatch();
+  const navigate = useNavigate();
 
   // Delete confirmation state
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -144,6 +146,46 @@ const Dashboard: React.FC<DashboardProps> = ({ stocks, onAddStock, onSelectStock
 
         {/* Main Content */}
         <div className="space-y-6">
+
+          {/* --- STYLIZED NAVIGATION GROUP --- */}
+          <div className="flex items-center gap-4 mb-6">
+            
+            {/* Run Simulation Button (Emerald Glow) */}
+            <Button 
+              variant="outline" 
+              onClick={() => navigate("/simulation")}
+              className="group relative flex items-center gap-3 h-11 px-4 bg-card transition-all duration-300 rounded-xl overflow-hidden border border-muted-foreground/20 hover:border-emerald-500/80 hover:shadow-[0_0_15px_rgba(16,185,129,0.3)] active:scale-95"
+            >
+              <div className="absolute -right-2 -top-2 w-8 h-8 bg-emerald-500/10 rounded-full blur-xl group-hover:bg-emerald-500/30 transition-colors" />
+              <div className="flex items-center gap-2 relative z-10">
+                <div className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-500 group-hover:bg-emerald-500 group-hover:text-white transition-all duration-300">
+                  {/* Using Zap because it's already defined in your Dashboard */}
+                  <Icons.Zap size={16} /> 
+                </div>
+                <div className="text-left">
+                  <span className="block font-bold text-[10px] tracking-tight uppercase leading-none text-foreground">Run Simulation</span>
+                </div>
+              </div>
+            </Button>
+
+            {/* Documentation Manual Button (Indigo Glow) */}
+            <Button 
+              variant="outline" 
+              onClick={() => navigate("/documentation")}
+              className="group relative flex items-center gap-3 h-11 px-4 bg-card transition-all duration-300 rounded-xl overflow-hidden border border-muted-foreground/20 hover:border-indigo-500/80 hover:shadow-[0_0_15px_rgba(99,102,241,0.3)] active:scale-95"
+            >
+              <div className="absolute -right-2 -top-2 w-8 h-8 bg-indigo-500/10 rounded-full blur-xl group-hover:bg-indigo-500/30 transition-colors" />
+              <div className="flex items-center gap-2 relative z-10">
+                <div className="p-1.5 rounded-lg bg-indigo-500/10 text-indigo-500 group-hover:bg-indigo-500 group-hover:text-white transition-all duration-300">
+                  {/* Using Settings because it's already defined in your Dashboard */}
+                  <Icons.Settings size={16} />
+                </div>
+                <div className="text-left">
+                  <span className="block font-bold text-[10px] tracking-tight uppercase leading-none text-foreground">Documentation</span>
+                </div>
+              </div>
+            </Button>
+          </div>
 
           {/* Actions are removed as per request. 
             If we need to access them, we might need a dedicated page or a different entry point. 
